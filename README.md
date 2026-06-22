@@ -103,7 +103,7 @@
 
 ### 第四步：使用与停止
 * **使用**：
-  - 本地网页端访问：浏览器打开 [http://localhost:8501](http://localhost:8501)。
+  - 本地网页端访问：浏览器打开 [http://localhost:6501/gptall/](http://localhost:6501/gptall/)（PHP 前端）或 [http://localhost:8501](http://localhost:8501)（Python 直连）。
   - Telegram 交互：在 Telegram 中找到您的机器人发送 `/start`。
 * **优雅退出**：
   - 当您不想使用时，直接在运行 `start_all.bat` 的 CMD 窗口按下 **`Ctrl+C`**，系统会干净利落地关闭包括浏览器调试链接、Ngrok 以及所有 python 服务，释放端口。

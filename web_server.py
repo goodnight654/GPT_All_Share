@@ -10,6 +10,10 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import config
 from chatgpt_browser import ChatGPTBrowser
 
+# Ensure localhost CDP connections bypass any configured proxy
+os.environ['NO_PROXY'] = '127.0.0.1,localhost'
+os.environ['no_proxy'] = '127.0.0.1,localhost'
+
 # Logger configuration
 logging.basicConfig(
     level=logging.INFO,

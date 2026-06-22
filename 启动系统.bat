@@ -21,8 +21,8 @@ if errorlevel 1 (
     echo [✓] MySQL 正在运行
 )
 
-:: 检查 Apache
-netstat -ano | findstr ":80" >nul
+:: 检查 Apache (XAMPP 默认端口 6501)
+netstat -ano | findstr ":6501" >nul
 if errorlevel 1 (
     echo [警告] Apache 未运行，请先启动 XAMPP 的 Apache 服务
     echo        打开 XAMPP Control Panel，点击 Apache 的 Start 按钮
@@ -77,7 +77,7 @@ echo ╔════════════════════════
 echo ║                     启动完成！                          ║
 echo ╠══════════════════════════════════════════════════════════╣
 echo ║                                                          ║
-echo ║  访问地址: http://localhost/gptall/                      ║
+echo ║  访问地址: http://localhost:6501/gptall/                  ║
 echo ║                                                          ║
 echo ║  管理员账号:                                             ║
 echo ║    请查看 web/config/app.php 中的默认配置                ║
@@ -92,7 +92,7 @@ echo.
 
 set /p OPEN_BROWSER="是否打开浏览器？(Y/N): "
 if /i "%OPEN_BROWSER%"=="Y" (
-    start http://localhost/gptall/
+    start http://localhost:6501/gptall/
 )
 
 echo.

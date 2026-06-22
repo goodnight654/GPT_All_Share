@@ -73,8 +73,8 @@ python web_server.py
 # 启动 Chrome 调试模式
 chrome.exe --remote-debugging-port=9222
 
-# 访问系统
-# http://localhost/gptall/
+# 访问系统 (Apache 端口取决于 XAMPP 配置，常见为 6501 或 80)
+# http://localhost:6501/gptall/
 ```
 
 ## 数据库

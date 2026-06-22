@@ -1,0 +1,58 @@
+# ============================================================
+# GPT Share - .gitignore
+# ============================================================
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+venv/
+.venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# --- PHP runtime (under web/) ---
+web/logs/
+web/cache/
+web/static/
+
+# --- Temp & Lock files ---
+temp/
+/browser.lock
+.browser.lock
+web_server.log
+*.log
+bot.log
+
+# --- IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- OS ---
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# --- Environment / Secrets ---
+.env
+.env.local
+.env.production
+
+# --- Ngrok ---
+ngrok
+ngrok.exe
+*.ngrok.*
+/chrome-dev-profile/
+
+# --- Scratch / personal test scripts ---
+scratch/
+
+# --- Misc ---
+*.diff
+node_modules/

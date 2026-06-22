@@ -277,9 +277,14 @@ function proxyToPython(string $endpoint, string $method = 'GET', ?array $data = 
     $responseData = json_decode($response, true);
 
     if ($httpCode >= 200 && $httpCode < 300) {
+        // HTTP success — also check the JSON-level status field from Python backend
+        if (isset($responseData['status']) && $responseData['status'] === 'error') {
+            $errorMessage = $responseData['message'] ?? '后端处理失败';
+            return ['success' => false, 'data' => null, 'message' => $errorMessage];
+        }
         return ['success' => true, 'data' => $responseData, 'message' => ''];
     } else {
-        $errorMessage = $responseData['message'] ?? '请求失败';
+        $errorMessage = $responseData['message'] ?? '请求失败 (HTTP ' . $httpCode . ')';
         return ['success' => false, 'data' => null, 'message' => $errorMessage];
     }
 }

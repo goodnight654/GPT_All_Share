@@ -55,12 +55,21 @@ class ChatGPTWebHandler(SimpleHTTPRequestHandler):
         return super().translate_path(path)
 
     def end_headers(self):
+        # CORS headers for cross-origin requests
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization')
         # Prevent caching for APIs
         if self.path.startswith('/api/'):
             self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
             self.send_header('Pragma', 'no-cache')
             self.send_header('Expires', '0')
         super().end_headers()
+
+    def do_OPTIONS(self):
+        """Handle CORS preflight requests."""
+        self.send_response(200)
+        self.end_headers()
 
     def do_GET(self):
         if self.path == '/api/status':
@@ -157,7 +166,9 @@ class ChatGPTWebHandler(SimpleHTTPRequestHandler):
                             logger.error(f"Error encoding/deleting image {img_path}: {img_err}")
                 result["images"] = base64_images
 
-            self.send_json_response(result)
+            # Use appropriate HTTP status code based on result
+            http_status = 200 if result.get("status") == "success" else 500
+            self.send_json_response(result, status_code=http_status)
 
         except Exception as e:
             logger.error(f"Error handling chat request: {e}")

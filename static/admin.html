@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPT Share - 管理后台</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { colors: { chatBg: '#212121', sidebarBg: '#171717', bubbleBg: '#2f2f2f' } } }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .badge-pending { background: #92400e; color: #fbbf24; }
+        .badge-approved { background: #065f46; color: #6ee7b7; }
+        .badge-rejected { background: #7f1d1d; color: #fca5a5; }
+    </style>
+</head>
+<body class="h-full bg-chatBg text-white">
+<div id="app" class="h-full flex">
+    <!-- Sidebar -->
+    <aside class="w-64 bg-sidebarBg border-r border-gray-800 flex flex-col flex-shrink-0">
+        <div class="p-4 border-b border-gray-800">
+            <a href="/" class="flex items-center gap-2 text-emerald-400 hover:text-emerald-300">
+                <i class="fas fa-arrow-left text-sm"></i>
+                <span class="text-sm">返回聊天</span>
+            </a>
+        </div>
+        <div class="p-4">
+            <h1 class="text-lg font-bold"><i class="fas fa-cog mr-2"></i>管理后台</h1>
+            <p class="text-xs text-gray-500 mt-1">当前用户: {{ user.username }}</p>
+        </div>
+        <nav class="flex-1 p-2 space-y-1">
+            <button @click="tab = 'dashboard'" :class="tab === 'dashboard' ? 'bg-emerald-600/20 text-emerald-400' : 'text-gray-400 hover:bg-gray-800'"
+                class="w-full text-left px-3 py-2 rounded-lg text-sm transition">
+                <i class="fas fa-chart-pie w-5"></i> 仪表盘
+            </button>
+            <button @click="tab = 'users'; loadUsers()" :class="tab === 'users' ? 'bg-emerald-600/20 text-emerald-400' : 'text-gray-400 hover:bg-gray-800'"
+                class="w-full text-left px-3 py-2 rounded-lg text-sm transition">
+                <i class="fas fa-users w-5"></i> 用户管理
+            </button>
+            <button @click="tab = 'pending'; loadPending()" :class="tab === 'pending' ? 'bg-emerald-600/20 text-emerald-400' : 'text-gray-400 hover:bg-gray-800'"
+                class="w-full text-left px-3 py-2 rounded-lg text-sm transition">
+                <i class="fas fa-user-clock w-5"></i> 审批管理
+                <span v-if="stats.pending_users > 0" class="ml-1 bg-red-500 text-white text-xs px-1.5 py-0.5 rounded-full">{{ stats.pending_users }}</span>
+            </button>
+            <button @click="tab = 'settings'; loadConfig()" :class="tab === 'settings' ? 'bg-emerald-600/20 text-emerald-400' : 'text-gray-400 hover:bg-gray-800'"
+                class="w-full text-left px-3 py-2 rounded-lg text-sm transition">
+                <i class="fas fa-sliders-h w-5"></i> 系统设置
+            </button>
+        </nav>
+        <div class="p-4 border-t border-gray-800">
+            <button @click="logout" class="w-full text-left text-gray-400 hover:text-red-400 text-sm transition">
+                <i class="fas fa-sign-out-alt w-5"></i> 退出登录
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="flex-1 overflow-y-auto p-6">
+        <!-- Dashboard -->
+        <div v-if="tab === 'dashboard'">
+            <h2 class="text-xl font-bold mb-6">仪表盘</h2>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <div class="bg-sidebarBg rounded-xl p-4 border border-gray-800">
+                    <div class="text-gray-400 text-sm">总用户数</div>
+                    <div class="text-3xl font-bold mt-1">{{ stats.total_users || 0 }}</div>
+                </div>
+                <div class="bg-sidebarBg rounded-xl p-4 border border-gray-800">
+                    <div class="text-gray-400 text-sm">活跃用户</div>
+                    <div class="text-3xl font-bold mt-1 text-emerald-400">{{ stats.active_users || 0 }}</div>
+                </div>
+                <div class="bg-sidebarBg rounded-xl p-4 border border-gray-800">
+                    <div class="text-gray-400 text-sm">待审批</div>
+                    <div class="text-3xl font-bold mt-1 text-yellow-400">{{ stats.pending_users || 0 }}</div>
+                </div>
+                <div class="bg-sidebarBg rounded-xl p-4 border border-gray-800">
+                    <div class="text-gray-400 text-sm">今日消息</div>
+                    <div class="text-3xl font-bold mt-1 text-blue-400">{{ stats.today_messages || 0 }}</div>
+                </div>
+            </div>
+            <div class="bg-sidebarBg rounded-xl p-4 border border-gray-800">
+                <h3 class="text-sm font-medium text-gray-400 mb-3">本月活跃用户 Top 10</h3>
+                <table class="w-full text-sm">
+                    <thead><tr class="text-gray-500 border-b border-gray-700">
+                        <th class="text-left py-2">#</th><th class="text-left py-2">用户名</th><th class="text-left py-2">显示名</th><th class="text-right py-2">消息数</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr v-for="(u, i) in stats.top_users || []" :key="i" class="border-b border-gray-800">
+                            <td class="py-2 text-gray-500">{{ i + 1 }}</td>
+                            <td class="py-2">{{ u.username }}</td>
+                            <td class="py-2 text-gray-400">{{ u.display_name }}</td>
+                            <td class="py-2 text-right font-mono">{{ u.msg_count }}</td>
+                        </tr>
+                        <tr v-if="!stats.top_users?.length"><td colspan="4" class="py-4 text-center text-gray-600">暂无数据</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Users -->
+        <div v-if="tab === 'users'">
+            <h2 class="text-xl font-bold mb-4">用户管理</h2>
+            <div class="flex gap-3 mb-4">
+                <input v-model="userSearch" @keyup.enter="loadUsers()" placeholder="搜索用户名/邮箱..."
+                    class="flex-1 bg-sidebarBg border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
+                <select v-model="userStatus" @change="loadUsers()" class="bg-sidebarBg border border-gray-700 rounded-lg px-3 py-2 text-sm">
+                    <option value="all">全部状态</option><option value="approved">已批准</option><option value="pending">待审批</option><option value="rejected">已拒绝</option>
+                </select>
+                <button @click="loadUsers()" class="bg-emerald-600 hover:bg-emerald-700 px-4 py-2 rounded-lg text-sm"><i class="fas fa-search"></i></button>
+            </div>
+            <div class="bg-sidebarBg rounded-xl border border-gray-800 overflow-hidden">
+                <table class="w-full text-sm">
+                    <thead><tr class="text-gray-500 bg-sidebarBg border-b border-gray-700">
+                        <th class="text-left px-4 py-3">ID</th><th class="text-left px-4 py-3">用户名</th><th class="text-left px-4 py-3">显示名</th>
+                        <th class="text-left px-4 py-3">邮箱</th><th class="text-left px-4 py-3">状态</th><th class="text-right px-4 py-3">日限额</th>
+                        <th class="text-right px-4 py-3">月限额</th><th class="text-center px-4 py-3">操作</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr v-for="u in usersList" :key="u.id" class="border-b border-gray-800 hover:bg-gray-800/50">
+                            <td class="px-4 py-2 text-gray-500">{{ u.id }}</td>
+                            <td class="px-4 py-2 font-medium">{{ u.username }}</td>
+                            <td class="px-4 py-2 text-gray-400">{{ u.display_name }}</td>
+                            <td class="px-4 py-2 text-gray-400">{{ u.email || '-' }}</td>
+                            <td class="px-4 py-2"><span :class="'badge-' + u.approval_status" class="px-2 py-0.5 rounded text-xs">{{ statusLabel(u.approval_status) }}</span></td>
+                            <td class="px-4 py-2 text-right font-mono">{{ u.daily_limit || '∞' }}</td>
+                            <td class="px-4 py-2 text-right font-mono">{{ u.monthly_limit || '∞' }}</td>
+                            <td class="px-4 py-2 text-center">
+                                <button @click="editUser(u)" class="text-blue-400 hover:text-blue-300 mr-2" title="编辑"><i class="fas fa-edit"></i></button>
+                                <button @click="toggleUser(u)" :class="u.is_active ? 'text-red-400 hover:text-red-300' : 'text-emerald-400 hover:text-emerald-300'" :title="u.is_active ? '禁用' : '启用'">
+                                    <i :class="u.is_active ? 'fas fa-ban' : 'fas fa-check'"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr v-if="!usersList.length"><td colspan="8" class="py-4 text-center text-gray-600">暂无用户</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <!-- Pagination -->
+            <div class="flex justify-between items-center mt-4 text-sm text-gray-400">
+                <span>共 {{ usersTotal }} 条</span>
+                <div class="flex gap-2">
+                    <button @click="usersPage > 1 && (usersPage--, loadUsers())" :disabled="usersPage <= 1" class="px-3 py-1 rounded bg-sidebarBg border border-gray-700 disabled:opacity-30">上一页</button>
+                    <span class="px-3 py-1">{{ usersPage }}</span>
+                    <button @click="usersPage++ && loadUsers()" :disabled="usersList.length < 20" class="px-3 py-1 rounded bg-sidebarBg border border-gray-700 disabled:opacity-30">下一页</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pending approvals -->
+        <div v-if="tab === 'pending'">
+            <h2 class="text-xl font-bold mb-4">审批管理</h2>
+            <div v-if="!pendingList.length" class="text-center text-gray-600 py-12">
+                <i class="fas fa-check-circle text-4xl mb-3"></i>
+                <p>暂无待审批用户</p>
+            </div>
+            <div class="space-y-3">
+                <div v-for="u in pendingList" :key="u.id" class="bg-sidebarBg rounded-xl p-4 border border-gray-800">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="font-medium">{{ u.username }} <span class="text-gray-500 text-sm">({{ u.display_name }})</span></div>
+                            <div class="text-sm text-gray-400 mt-1" v-if="u.email"><i class="fas fa-envelope mr-1"></i>{{ u.email }}</div>
+                            <div class="text-sm text-gray-400"><i class="fas fa-clock mr-1"></i>{{ u.created_at }}</div>
+                            <div class="text-sm text-gray-400" v-if="u.registration_ip"><i class="fas fa-globe mr-1"></i>{{ u.registration_ip }}</div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button @click="approveUser(u.id)" class="bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 rounded-lg text-sm"><i class="fas fa-check mr-1"></i>批准</button>
+                            <button @click="showRejectModal(u)" class="bg-red-600 hover:bg-red-700 px-3 py-1.5 rounded-lg text-sm"><i class="fas fa-times mr-1"></i>拒绝</button>
+                        </div>
+                    </div>
+                    <div v-if="u.registration_note" class="mt-3 bg-chatBg rounded-lg p-3 text-sm text-gray-300">
+                        <span class="text-gray-500 text-xs">申请理由：</span>{{ u.registration_note }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings -->
+        <div v-if="tab === 'settings'">
+            <h2 class="text-xl font-bold mb-4">系统设置</h2>
+            <div class="bg-sidebarBg rounded-xl p-6 border border-gray-800 space-y-4 max-w-lg">
+                <div>
+                    <label class="block text-sm text-gray-400 mb-1">允许新用户注册</label>
+                    <select v-model="sysConfig.registration_enabled" class="bg-chatBg border border-gray-700 rounded-lg px-3 py-2 text-sm w-full">
+                        <option value="true">开启</option><option value="false">关闭</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm text-gray-400 mb-1">新用户默认每日消息限制</label>
+                    <input v-model="sysConfig.default_daily_limit" type="number" class="bg-chatBg border border-gray-700 rounded-lg px-3 py-2 text-sm w-full">
+                </div>
+                <div>
+                    <label class="block text-sm text-gray-400 mb-1">新用户默认每月消息限制</label>
+                    <input v-model="sysConfig.default_monthly_limit" type="number" class="bg-chatBg border border-gray-700 rounded-lg px-3 py-2 text-sm w-full">
+                </div>
+                <button @click="saveConfig" class="bg-emerald-600 hover:bg-emerald-700 px-4 py-2 rounded-lg text-sm"><i class="fas fa-save mr-1"></i>保存设置</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Edit User Modal -->
+    <div v-if="editModal" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50" @click.self="editModal = null">
+        <div class="bg-sidebarBg rounded-2xl p-6 w-full max-w-md border border-gray-700">
+            <h3 class="text-lg font-bold mb-4">编辑用户: {{ editModal.username }}</h3>
+            <div class="space-y-3">
+                <div><label class="block text-sm text-gray-400 mb-1">显示名</label><input v-model="editForm.display_name" class="w-full bg-chatBg border border-gray-700 rounded-lg px-3 py-2 text-sm"></div>
+                <div><label class="block text-sm text-gray-400 mb-1">邮箱</label><input v-model="editForm.email" class="w-full bg-chatBg border border-gray-700 rounded-lg px-3 py-2 text-sm"></div>
+                <div><label class="block text-sm text-gray-400 mb-1">每日消息限制 (0=无限制)</label><input v-model.number="editForm.daily_limit" type="number" class="w-full bg-chatBg border border-gray-700 rounded-lg px-3 py-2 text-sm"></div>
+                <div><label class="block text-sm text-gray-400 mb-1">每月消息限制 (0=无限制)</label><input v-model.number="editForm.monthly_limit" type="number" class="w-full bg-chatBg border border-gray-700 rounded-lg px-3 py-2 text-sm"></div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button @click="editModal = null" class="px-4 py-2 rounded-lg text-sm text-gray-400 hover:text-white">取消</button>
+                <button @click="saveUser" class="bg-emerald-600 hover:bg-emerald-700 px-4 py-2 rounded-lg text-sm">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reject Modal -->
+    <div v-if="rejectModal" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50" @click.self="rejectModal = null">
+        <div class="bg-sidebarBg rounded-2xl p-6 w-full max-w-md border border-gray-700">
+            <h3 class="text-lg font-bold mb-4">拒绝用户: {{ rejectModal.username }}</h3>
+            <textarea v-model="rejectReason" rows="3" placeholder="请填写拒绝理由（必填）"
+                class="w-full bg-chatBg border border-gray-700 rounded-lg px-3 py-2 text-sm resize-none"></textarea>
+            <div class="flex justify-end gap-2 mt-4">
+                <button @click="rejectModal = null" class="px-4 py-2 rounded-lg text-sm text-gray-400 hover:text-white">取消</button>
+                <button @click="rejectUser" class="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg text-sm">确认拒绝</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="fixed bottom-4 right-4 z-50 space-y-2">
+        <div v-for="t in toasts" :key="t.id"
+            :class="t.type === 'error' ? 'bg-red-600' : t.type === 'success' ? 'bg-emerald-600' : 'bg-gray-700'"
+            class="px-4 py-2 rounded-lg text-sm shadow-lg animate-pulse">{{ t.message }}</div>
+    </div>
+</div>
+
+<script>
+const { createApp, ref, reactive, onMounted } = Vue;
+
+createApp({
+    setup() {
+        const tab = ref('dashboard');
+        const user = ref({});
+        const stats = ref({});
+        const usersList = ref([]);
+        const usersTotal = ref(0);
+        const usersPage = ref(1);
+        const userSearch = ref('');
+        const userStatus = ref('all');
+        const pendingList = ref([]);
+        const sysConfig = ref({});
+        const editModal = ref(null);
+        const editForm = reactive({ display_name: '', email: '', daily_limit: 0, monthly_limit: 0 });
+        const rejectModal = ref(null);
+        const rejectReason = ref('');
+        const toasts = ref([]);
+
+        const toast = (message, type = 'info') => {
+            const id = Date.now();
+            toasts.value.push({ id, message, type });
+            setTimeout(() => { toasts.value = toasts.value.filter(t => t.id !== id); }, 3000);
+        };
+
+        const api = async (url, opts = {}) => {
+            const res = await fetch(url, { credentials: 'same-origin', ...opts });
+            if (res.status === 401) { window.location.href = '/login.html'; return null; }
+            return res.json();
+        };
+
+        const statusLabel = (s) => ({ pending: '待审批', approved: '已批准', rejected: '已拒绝' }[s] || s);
+
+        const loadStats = async () => {
+            const data = await api('/api/admin/stats');
+            if (data?.success) stats.value = data.data;
+        };
+
+        const loadUsers = async () => {
+            const p = new URLSearchParams({ page: usersPage.value, search: userSearch.value, status: userStatus.value });
+            const data = await api(`/api/admin/users?${p}`);
+            if (data?.success) { usersList.value = data.data.users; usersTotal.value = data.data.total; }
+        };
+
+        const loadPending = async () => {
+            const data = await api('/api/admin/pending');
+            if (data?.success) pendingList.value = data.data.users;
+        };
+
+        const loadConfig = async () => {
+            const data = await api('/api/admin/config');
+            if (data?.success) sysConfig.value = data.data;
+        };
+
+        const approveUser = async (userId) => {
+            const data = await api('/api/admin/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: userId }) });
+            if (data?.success) { toast('已批准', 'success'); loadPending(); loadStats(); }
+            else toast(data?.message || '操作失败', 'error');
+        };
+
+        const showRejectModal = (u) => { rejectModal.value = u; rejectReason.value = ''; };
+        const rejectUser = async () => {
+            if (!rejectReason.value.trim()) { toast('请填写拒绝理由', 'error'); return; }
+            const data = await api('/api/admin/reject', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: rejectModal.value.id, reason: rejectReason.value }) });
+            if (data?.success) { toast('已拒绝', 'success'); rejectModal.value = null; loadPending(); loadStats(); }
+            else toast(data?.message || '操作失败', 'error');
+        };
+
+        const editUser = (u) => {
+            editModal.value = u;
+            editForm.display_name = u.display_name;
+            editForm.email = u.email || '';
+            editForm.daily_limit = u.daily_limit;
+            editForm.monthly_limit = u.monthly_limit;
+        };
+        const saveUser = async () => {
+            const data = await api('/api/admin/update-user', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: editModal.value.id, ...editForm }) });
+            if (data?.success) { toast('已更新', 'success'); editModal.value = null; loadUsers(); }
+            else toast(data?.message || '操作失败', 'error');
+        };
+
+        const toggleUser = async (u) => {
+            const action = u.is_active ? '禁用' : '启用';
+            if (!confirm(`确定${action}用户 ${u.username}？`)) return;
+            const data = await api('/api/admin/toggle-user', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: u.id }) });
+            if (data?.success) { toast(data.message, 'success'); loadUsers(); loadStats(); }
+            else toast(data?.message || '操作失败', 'error');
+        };
+
+        const saveConfig = async () => {
+            const data = await api('/api/admin/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sysConfig.value) });
+            if (data?.success) toast('设置已保存', 'success');
+            else toast(data?.message || '保存失败', 'error');
+        };
+
+        const logout = async () => {
+            await api('/api/auth/logout', { method: 'POST' });
+            window.location.href = '/login.html';
+        };
+
+        onMounted(async () => {
+            const data = await api('/api/auth/status');
+            if (!data?.success || !data.data?.logged_in) { window.location.href = '/login.html'; return; }
+            if (!data.data.is_admin) { window.location.href = '/'; return; }
+            user.value = data.data.user;
+            loadStats();
+        });
+
+        return {
+            tab, user, stats, usersList, usersTotal, usersPage, userSearch, userStatus,
+            pendingList, sysConfig, editModal, editForm, rejectModal, rejectReason, toasts,
+            statusLabel, loadStats, loadUsers, loadPending, loadConfig,
+            approveUser, showRejectModal, rejectUser, editUser, saveUser, toggleUser,
+            saveConfig, logout,
+        };
+    }
+}).mount('#app');
+</script>
+</body>
+</html>

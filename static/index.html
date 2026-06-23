@@ -187,16 +187,20 @@
                 </div>
             </div>
             
-            <!-- boy tf Profile circular layout -->
+            <!-- User Profile -->
             <div class="flex items-center justify-between pt-1">
                 <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-full bg-[#10a37f] text-white flex items-center justify-center font-bold text-xs select-none">BT</div>
+                    <div class="w-8 h-8 rounded-full bg-[#10a37f] text-white flex items-center justify-center font-bold text-xs select-none">{{ userInitial }}</div>
                     <div class="flex flex-col text-xs leading-none">
-                        <span class="font-semibold text-black dark:text-textColor">boy tf</span>
-                        <span class="text-[10px] text-gray-500 dark:text-textMuted mt-1">Go</span>
+                        <span class="font-semibold text-black dark:text-textColor">{{ currentUser.display_name || currentUser.username || '未登录' }}</span>
+                        <span class="text-[10px] text-gray-500 dark:text-textMuted mt-1">今日 {{ usage.today?.used || 0 }}/{{ usage.today?.limit || '∞' }}</span>
                     </div>
                 </div>
-                <button @click="resetSession" class="text-[#2f2f2f] dark:text-textMuted hover:text-black dark:hover:text-white p-1" title="重置会话"><i class="fa-solid fa-arrows-rotate text-sm"></i></button>
+                <div class="flex items-center gap-1">
+                    <a v-if="currentUser.role === 'admin'" href="/admin.html" class="text-[#2f2f2f] dark:text-textMuted hover:text-black dark:hover:text-white p-1" title="管理后台"><i class="fa-solid fa-cog text-sm"></i></a>
+                    <button @click="resetSession" class="text-[#2f2f2f] dark:text-textMuted hover:text-black dark:hover:text-white p-1" title="重置会话"><i class="fa-solid fa-arrows-rotate text-sm"></i></button>
+                    <button @click="doLogout" class="text-[#2f2f2f] dark:text-textMuted hover:text-red-500 p-1" title="退出登录"><i class="fa-solid fa-sign-out-alt text-sm"></i></button>
+                </div>
             </div>
         </div>
     </aside>
@@ -733,6 +737,9 @@
             const loading = ref(false);
             const browserStatus = ref({ status: 'disconnected', url: 'N/A', title: 'N/A' });
             const isDarkMode = ref(false); // Default to Light Mode matching Screenshot
+            const currentUser = ref({});
+            const usage = ref({ today: { used: 0, limit: 50 }, month: { used: 0, limit: 1000 } });
+            const userInitial = computed(() => (currentUser.value.display_name || currentUser.value.username || 'U')[0].toUpperCase());
 
             // Sidebar, Header Models & Toasts States
             const isSidebarOpen = ref(true);
@@ -1012,7 +1019,7 @@
             // Status APIs
             const fetchStatus = async () => {
                 try {
-                    const res = await fetch('/api/status');
+                    const res = await fetch('/api/status', { credentials: 'same-origin' });
                     const data = await res.json();
                     browserStatus.value = data;
                 } catch (e) {
@@ -1023,7 +1030,7 @@
             const resetSession = async () => {
                 if (!confirm('确定清理全局浏览器会话？这会重置 ChatGPT 页面的会话，并清空所有用户的上下文！')) return;
                 try {
-                    const res = await fetch('/api/new_chat', { method: 'POST' });
+                    const res = await fetch('/api/new_chat', { method: 'POST', credentials: 'same-origin' });
                     const data = await res.json();
                     if (data.status === 'success') {
                         activeSession.value.messages = [];
@@ -1070,6 +1077,7 @@
                         headers: {
                             'Content-Type': 'application/json'
                         },
+                        credentials: 'same-origin',
                         body: JSON.stringify({
                             prompt: text,
                             files: files.map(f => ({ name: f.name, data: f.data })),
@@ -1080,8 +1088,12 @@
                             }
                         })
                     });
-                    
+
                     const result = await res.json();
+                    // Update usage if returned
+                    if (result.usage) {
+                        usage.value = { today: result.usage.today, month: result.usage.month };
+                    }
                     if (result.status === 'success') {
                         const assistantMsg = {
                             role: 'assistant',
@@ -1185,8 +1197,35 @@
                 }
             };
 
+            // Auth check
+            const checkAuth = async () => {
+                try {
+                    const res = await fetch('/api/auth/status', { credentials: 'same-origin' });
+                    const data = await res.json();
+                    if (!data.success || !data.data?.logged_in) {
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    currentUser.value = data.data.user;
+                    if (data.data.usage) {
+                        usage.value = { today: data.data.usage.today, month: data.data.usage.month };
+                    }
+                } catch (e) {
+                    console.error('Auth check failed:', e);
+                }
+            };
+
+            const doLogout = async () => {
+                if (!confirm('确定退出登录？')) return;
+                try {
+                    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+                } catch (e) {}
+                window.location.href = '/login.html';
+            };
+
             // Lifecycle
             onMounted(() => {
+                checkAuth();
                 loadSessionsFromLocal();
                 fetchStatus();
                 setInterval(fetchStatus, 15000);
@@ -1249,7 +1288,13 @@
                 sendQuickPrompt,
                 handleEnter,
                 renderMarkdown,
-                copyText
+                copyText,
+
+                // Auth
+                currentUser,
+                userInitial,
+                usage,
+                doLogout
             };
         }
     }).mount('#app');

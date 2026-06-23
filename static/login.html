@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPT Share - 登录</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { colors: { chatBg: '#212121', sidebarBg: '#171717', bubbleBg: '#2f2f2f' } } }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="h-full bg-chatBg text-white">
+<div id="app" class="h-full flex items-center justify-center p-4">
+    <div class="w-full max-w-md">
+        <!-- Logo -->
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-600 mb-4">
+                <i class="fas fa-robot text-3xl text-white"></i>
+            </div>
+            <h1 class="text-2xl font-bold">GPT Share</h1>
+            <p class="text-gray-400 mt-1">课题组 ChatGPT 共享平台</p>
+        </div>
+
+        <!-- Card -->
+        <div class="bg-sidebarBg rounded-2xl shadow-xl overflow-hidden">
+            <!-- Tabs -->
+            <div class="flex border-b border-gray-700">
+                <button @click="tab = 'login'"
+                    :class="tab === 'login' ? 'text-emerald-400 border-emerald-400' : 'text-gray-400 border-transparent hover:text-gray-200'"
+                    class="flex-1 py-3 text-sm font-medium border-b-2 transition-colors">
+                    <i class="fas fa-sign-in-alt mr-1"></i> 登录
+                </button>
+                <button @click="tab = 'register'"
+                    :class="tab === 'register' ? 'text-emerald-400 border-emerald-400' : 'text-gray-400 border-transparent hover:text-gray-200'"
+                    class="flex-1 py-3 text-sm font-medium border-b-2 transition-colors">
+                    <i class="fas fa-user-plus mr-1"></i> 注册
+                </button>
+            </div>
+
+            <div class="p-6">
+                <!-- Error / Success messages -->
+                <div v-if="message" :class="messageType === 'error' ? 'bg-red-900/40 border-red-500 text-red-200' : 'bg-emerald-900/40 border-emerald-500 text-emerald-200'"
+                    class="border rounded-lg px-4 py-3 mb-4 text-sm">
+                    <i :class="messageType === 'error' ? 'fas fa-exclamation-circle' : 'fas fa-check-circle'" class="mr-1"></i>
+                    {{ message }}
+                </div>
+
+                <!-- Login Form -->
+                <form v-if="tab === 'login'" @submit.prevent="doLogin" class="space-y-4">
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">用户名</label>
+                        <input v-model="loginForm.username" type="text" required autocomplete="username"
+                            class="w-full bg-chatBg border border-gray-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-emerald-500 transition"
+                            placeholder="请输入用户名">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">密码</label>
+                        <input v-model="loginForm.password" type="password" required autocomplete="current-password"
+                            class="w-full bg-chatBg border border-gray-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-emerald-500 transition"
+                            placeholder="请输入密码">
+                    </div>
+                    <button type="submit" :disabled="loading"
+                        class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white py-2.5 rounded-lg font-medium transition">
+                        <i v-if="loading" class="fas fa-spinner fa-spin mr-1"></i>
+                        {{ loading ? '登录中...' : '登 录' }}
+                    </button>
+                </form>
+
+                <!-- Register Form -->
+                <form v-if="tab === 'register'" @submit.prevent="doRegister" class="space-y-4">
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">用户名 <span class="text-red-400">*</span></label>
+                        <input v-model="regForm.username" type="text" required autocomplete="username"
+                            class="w-full bg-chatBg border border-gray-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-emerald-500 transition"
+                            placeholder="3-50 个字符，字母数字下划线">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">密码 <span class="text-red-400">*</span></label>
+                        <input v-model="regForm.password" type="password" required autocomplete="new-password"
+                            class="w-full bg-chatBg border border-gray-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-emerald-500 transition"
+                            placeholder="至少 8 个字符">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">确认密码 <span class="text-red-400">*</span></label>
+                        <input v-model="regForm.password_confirm" type="password" required autocomplete="new-password"
+                            class="w-full bg-chatBg border border-gray-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-emerald-500 transition"
+                            placeholder="再次输入密码">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">邮箱</label>
+                        <input v-model="regForm.email" type="email"
+                            class="w-full bg-chatBg border border-gray-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-emerald-500 transition"
+                            placeholder="选填">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">申请理由 <span class="text-red-400">*</span></label>
+                        <textarea v-model="regForm.note" rows="2" required
+                            class="w-full bg-chatBg border border-gray-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-emerald-500 transition resize-none"
+                            placeholder="请简要说明您的使用需求"></textarea>
+                    </div>
+                    <button type="submit" :disabled="loading"
+                        class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white py-2.5 rounded-lg font-medium transition">
+                        <i v-if="loading" class="fas fa-spinner fa-spin mr-1"></i>
+                        {{ loading ? '提交中...' : '提交申请' }}
+                    </button>
+                    <p class="text-xs text-gray-500 text-center">注册后需要管理员审批才能使用</p>
+                </form>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <p class="text-center text-gray-600 text-xs mt-6">GPT Share v1.0 — 课题组共享平台</p>
+    </div>
+</div>
+
+<script>
+const { createApp, ref, reactive } = Vue;
+
+createApp({
+    setup() {
+        const tab = ref('login');
+        const loading = ref(false);
+        const message = ref('');
+        const messageType = ref('error');
+
+        const loginForm = reactive({ username: '', password: '' });
+        const regForm = reactive({ username: '', password: '', password_confirm: '', email: '', note: '' });
+
+        const showMessage = (text, type = 'error') => {
+            message.value = text;
+            messageType.value = type;
+            setTimeout(() => { message.value = ''; }, 5000);
+        };
+
+        const doLogin = async () => {
+            loading.value = true;
+            message.value = '';
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(loginForm),
+                    credentials: 'same-origin',
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showMessage('登录成功，正在跳转...', 'success');
+                    setTimeout(() => { window.location.href = '/'; }, 800);
+                } else {
+                    showMessage(data.message);
+                }
+            } catch (e) {
+                showMessage('网络错误: ' + e.message);
+            } finally {
+                loading.value = false;
+            }
+        };
+
+        const doRegister = async () => {
+            loading.value = true;
+            message.value = '';
+            try {
+                const res = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(regForm),
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showMessage(data.message, 'success');
+                    tab.value = 'login';
+                    loginForm.username = regForm.username;
+                    regForm.password = '';
+                    regForm.password_confirm = '';
+                } else {
+                    showMessage(data.message);
+                }
+            } catch (e) {
+                showMessage('网络错误: ' + e.message);
+            } finally {
+                loading.value = false;
+            }
+        };
+
+        // Check if already logged in
+        fetch('/api/auth/status').then(r => r.json()).then(data => {
+            if (data.success && data.data?.logged_in) {
+                window.location.href = '/';
+            }
+        }).catch(() => {});
+
+        return { tab, loading, message, messageType, loginForm, regForm, doLogin, doRegister };
+    }
+}).mount('#app');
+</script>
+</body>
+</html>

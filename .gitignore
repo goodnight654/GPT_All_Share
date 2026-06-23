@@ -53,6 +53,9 @@ ngrok.exe
 # --- Scratch / personal test scripts ---
 scratch/
 
+# --- Runtime data (SQLite DB, logs) ---
+data/*.db
+
 # --- Misc ---
 *.diff
 node_modules/
